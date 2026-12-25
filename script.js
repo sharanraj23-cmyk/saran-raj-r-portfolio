@@ -38,35 +38,45 @@ const demoClose = document.querySelector('.demo-close');
 const demoTemplates = {
   traffic: {
     title: '5G traffic optimizer',
-    html: `<div class="demo-form"><label for="traffic-load">Network traffic load <output id="traffic-value">60%</output></label><input id="traffic-load" type="range" min="10" max="100" value="60"><button class="demo-action" id="traffic-run" type="button">Analyze traffic</button><p class="demo-result" id="traffic-result" role="status">Move the slider and run a basic allocation recommendation.</p></div>`,
+    html: `<div class="demo-form"><div class="demo-kpis"><div><strong id="traffic-kpi">60%</strong><small>Load</small></div><div><strong id="traffic-latency">24 ms</strong><small>Latency</small></div><div><strong id="traffic-capacity">72%</strong><small>Capacity</small></div></div><label for="traffic-load">Network traffic load <output id="traffic-value">60%</output></label><input id="traffic-load" type="range" min="10" max="100" value="60"><label for="traffic-users">Active users <output id="users-value">1200</output></label><input id="traffic-users" type="range" min="100" max="5000" value="1200" step="100"><button class="demo-action" id="traffic-run" type="button">Run optimization</button><p class="demo-result" id="traffic-result" role="status">Adjust the inputs to model a network allocation recommendation.</p></div>`,
     init() {
       const load = document.querySelector('#traffic-load');
+      const users = document.querySelector('#traffic-users');
       const value = document.querySelector('#traffic-value');
+      const usersValue = document.querySelector('#users-value');
       const result = document.querySelector('#traffic-result');
       load.addEventListener('input', () => { value.textContent = `${load.value}%`; });
+      users.addEventListener('input', () => { usersValue.textContent = Number(users.value).toLocaleString(); });
       document.querySelector('#traffic-run').addEventListener('click', () => {
         const level = Number(load.value);
-        result.textContent = level > 75 ? 'High load detected — prioritize capacity and route traffic to available resources.' : level > 45 ? 'Moderate load — balance resources and continue monitoring traffic patterns.' : 'Low load — current capacity looks comfortable; keep monitoring for changes.';
+        const latency = Math.round(12 + level * .22 + Number(users.value) / 700);
+        document.querySelector('#traffic-kpi').textContent = `${level}%`;
+        document.querySelector('#traffic-latency').textContent = `${latency} ms`;
+        document.querySelector('#traffic-capacity').textContent = `${Math.max(18, 100 - level + 32)}%`;
+        result.textContent = level > 75 ? 'High load — prioritize capacity and route traffic to available resources.' : level > 45 ? 'Balanced recommendation — distribute traffic across available resources.' : 'Low load — keep the current allocation and continue monitoring patterns.';
       });
     },
   },
   malware: {
     title: 'Malware detection checker',
-    html: `<div class="demo-form"><label for="file-name">File name</label><input id="file-name" type="text" placeholder="example.exe"><button class="demo-action" id="malware-run" type="button">Run safe check</button><p class="demo-result" id="malware-result" role="status">This educational check only looks at the file name; it never opens or scans files.</p></div>`,
+    html: `<div class="demo-form"><label for="file-name">File name</label><input id="file-name" type="text" placeholder="example.exe"><label for="file-size">File size (MB)</label><input id="file-size" type="number" min="0" placeholder="12"><button class="demo-action" id="malware-run" type="button">Run safe scan</button><div class="scan-bar"><span id="scan-progress"></span></div><p class="demo-result" id="malware-result" role="status">This educational demo uses name and size heuristics only; it never opens or scans files.</p></div>`,
     init() {
       document.querySelector('#malware-run').addEventListener('click', () => {
         const input = document.querySelector('#file-name');
+        const size = Number(document.querySelector('#file-size').value) || 0;
         const result = document.querySelector('#malware-result');
+        const progress = document.querySelector('#scan-progress');
         const name = input.value.trim().toLowerCase();
         if (!name) { result.textContent = 'Enter a file name to check.'; return; }
-        const suspicious = /\\.(exe|scr|bat|cmd|vbs)$/i.test(name) || /(crack|keygen|payload|invoice)/i.test(name);
-        result.textContent = suspicious ? 'Review recommended — the name matches a simple heuristic rule. Do not open unknown files.' : 'No simple name-based warning found. This is not proof that the file is safe.';
+        progress.style.width = '100%';
+        const suspicious = /\\.(exe|scr|bat|cmd|vbs)$/i.test(name) || /(crack|keygen|payload|invoice)/i.test(name) || size > 500;
+        result.textContent = suspicious ? 'Review recommended — a heuristic rule matched. Quarantine unknown files and use trusted security software.' : 'No simple heuristic warning found. This is not proof that the file is safe.';
       });
     },
   },
   attendance: {
     title: 'Attendance recorder',
-    html: `<div class="demo-form"><label for="student-name">Student name</label><input id="student-name" type="text" placeholder="Enter a student name"><button class="demo-action" id="attendance-run" type="button">Mark present</button><ul class="demo-list" id="attendance-list" aria-live="polite"><li>No attendance marked yet.</li></ul></div>`,
+    html: `<div class="demo-form"><div class="demo-kpis"><div><strong id="present-count">0</strong><small>Present</small></div><div><strong id="attendance-rate">0%</strong><small>Rate</small></div></div><label for="student-name">Student name</label><input id="student-name" type="text" placeholder="Enter a student name"><button class="demo-action" id="attendance-run" type="button">Mark present</button><ul class="demo-list" id="attendance-list" aria-live="polite"><li>No attendance marked yet.</li></ul></div>`,
     init() {
       const list = document.querySelector('#attendance-list');
       document.querySelector('#attendance-run').addEventListener('click', () => {
@@ -75,35 +85,44 @@ const demoTemplates = {
         if (!name) return;
         if (list.children.length === 1 && list.firstElementChild.textContent.includes('No attendance')) list.innerHTML = '';
         const item = document.createElement('li');
-        item.textContent = `${name} — Present`;
+        item.innerHTML = `<span>${name}</span><b>Present</b>`;
         list.appendChild(item);
+        const count = list.children.length;
+        document.querySelector('#present-count').textContent = count;
+        document.querySelector('#attendance-rate').textContent = `${Math.min(100, count * 10)}%`;
         input.value = '';
       });
     },
   },
   dashboard: {
     title: 'Teacher dashboard',
-    html: `<div class="demo-form"><label for="student-filter">Find a student</label><input id="student-filter" type="search" placeholder="Search records"><div class="demo-table" id="dashboard-table"><div><strong>Name</strong><strong>Status</strong></div><div><span>Arun Kumar</span><span>Present</span></div><div><span>Divya S</span><span>Absent</span></div><div><span>Hari Prasath</span><span>Present</span></div></div></div>`,
+    html: `<div class="demo-form"><div class="dashboard-toolbar"><input id="student-filter" type="search" placeholder="Search records"><select id="status-filter"><option value="all">All status</option><option value="Present">Present</option><option value="Absent">Absent</option></select></div><div class="demo-table" id="dashboard-table"><div><strong>Name</strong><strong>Status</strong></div><div data-status="Present"><span>Arun Kumar</span><span>Present</span></div><div data-status="Absent"><span>Divya S</span><span>Absent</span></div><div data-status="Present"><span>Hari Prasath</span><span>Present</span></div></div></div>`,
     init() {
       const input = document.querySelector('#student-filter');
+      const status = document.querySelector('#status-filter');
       const rows = [...document.querySelectorAll('#dashboard-table > div:not(:first-child)')];
-      input.addEventListener('input', () => {
+      const filterRows = () => {
         const query = input.value.toLowerCase();
-        rows.forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(query); });
-      });
+        rows.forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(query) || (status.value !== 'all' && row.dataset.status !== status.value); });
+      };
+      input.addEventListener('input', filterRows); status.addEventListener('change', filterRows);
     },
   },
   college: {
     title: 'College records manager',
-    html: `<div class="demo-form"><label for="record-name">New record</label><input id="record-name" type="text" placeholder="Student or department name"><button class="demo-action" id="college-run" type="button">Add record</button><ul class="demo-list" id="college-list"><li>Computer Science and Engineering</li><li>Mahendra Institute of Technology</li></ul></div>`,
+    html: `<div class="demo-form"><div class="dashboard-toolbar"><input id="record-name" type="text" placeholder="Student or department name"><button class="demo-action" id="college-run" type="button">Add record</button></div><div class="demo-table" id="college-list"><div><strong>Record</strong><strong>Action</strong></div><div><span>Computer Science and Engineering</span><button class="row-delete" type="button">Remove</button></div><div><span>Mahendra Institute of Technology</span><button class="row-delete" type="button">Remove</button></div></div></div>`,
     init() {
+      const list = document.querySelector('#college-list');
+      const bindRemove = (button) => button.addEventListener('click', () => button.parentElement.remove());
+      document.querySelectorAll('.row-delete').forEach(bindRemove);
       document.querySelector('#college-run').addEventListener('click', () => {
         const input = document.querySelector('#record-name');
         const name = input.value.trim();
         if (!name) return;
-        const item = document.createElement('li');
-        item.textContent = name;
-        document.querySelector('#college-list').appendChild(item);
+        const item = document.createElement('div');
+        item.innerHTML = `<span>${name}</span><button class="row-delete" type="button">Remove</button>`;
+        list.appendChild(item);
+        bindRemove(item.querySelector('.row-delete'));
         input.value = '';
       });
     },
