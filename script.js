@@ -225,3 +225,115 @@ immersiveStage?.addEventListener('pointerleave', () => {
 stageObject?.addEventListener('click', () => {
   document.querySelector('#projects')?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 });
+
+// Canvas-based neural field: five project stones orbit, connect, collide and feed a central sun.
+const spaceCanvas = document.querySelector('#space-canvas');
+const spaceFocus = document.querySelector('#space-focus');
+const spaceStage = document.querySelector('#immersive-stage');
+const spaceCtx = spaceCanvas?.getContext('2d');
+const spaceProjects = [
+  { index: '01', short: 'AI 5G NETWORK', target: 'projects' },
+  { index: '02', short: 'MALWARE DETECTION', target: 'projects' },
+  { index: '03', short: 'FACE ATTENDANCE', target: 'projects' },
+  { index: '04', short: 'TEACHER DASHBOARD', target: 'projects' },
+  { index: '05', short: 'COLLEGE MANAGEMENT', target: 'projects' },
+];
+let spaceNodes = [];
+let spaceSize = { width: 0, height: 0, ratio: 1 };
+let selectedSpaceNode = null;
+let spacePointer = { x: 0, y: 0, active: false };
+
+function resizeSpace() {
+  if (!spaceCanvas || !spaceCtx || !spaceStage) return;
+  const box = spaceStage.getBoundingClientRect();
+  spaceSize = { width: box.width, height: box.height, ratio: Math.min(window.devicePixelRatio || 1, 2) };
+  spaceCanvas.width = Math.floor(box.width * spaceSize.ratio);
+  spaceCanvas.height = Math.floor(box.height * spaceSize.ratio);
+  spaceCtx.setTransform(spaceSize.ratio, 0, 0, spaceSize.ratio, 0, 0);
+  if (!spaceNodes.length) {
+    spaceNodes = spaceProjects.map((project, index) => ({
+      ...project,
+      x: box.width * (.18 + (index % 3) * .31),
+      y: box.height * (.2 + Math.floor(index / 3) * .5 + (index % 2) * .1),
+      vx: (index % 2 ? -1 : 1) * (.12 + index * .01),
+      vy: (index % 2 ? .08 : -.1),
+      radius: 15 + (index % 2) * 4,
+      pulse: index * 1.4,
+    }));
+  }
+}
+
+function drawSpaceNode(ctx, node, time, isSelected) {
+  const pulse = 1 + Math.sin(time * .002 + node.pulse) * .08;
+  const r = node.radius * pulse;
+  ctx.save();
+  ctx.translate(node.x, node.y);
+  ctx.rotate(Math.sin(time * .0005 + node.pulse) * .25);
+  ctx.shadowBlur = isSelected ? 28 : 15;
+  ctx.shadowColor = isSelected ? '#d8ff4f' : '#7165e8';
+  const gradient = ctx.createLinearGradient(-r, -r, r, r);
+  gradient.addColorStop(0, isSelected ? '#efffa0' : '#9c92ff');
+  gradient.addColorStop(.45, '#4c49a5');
+  gradient.addColorStop(1, '#11142f');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(-r * .8, -r * .35); ctx.lineTo(-r * .2, -r); ctx.lineTo(r * .75, -r * .68);
+  ctx.lineTo(r, r * .3); ctx.lineTo(r * .2, r); ctx.lineTo(-r, r * .65); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = isSelected ? '#d8ff4f' : '#aaa5ff88'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '700 8px DM Mono, monospace'; ctx.textAlign = 'center'; ctx.fillText(node.index, 0, 3);
+  ctx.restore();
+}
+
+function animateSpace(time = 0) {
+  if (!spaceCtx || !spaceCanvas || !spaceSize.width) return;
+  const ctx = spaceCtx;
+  const { width, height } = spaceSize;
+  ctx.clearRect(0, 0, width, height);
+  const cx = width * .5; const cy = height * .5;
+  const sun = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(width, height) * .2);
+  sun.addColorStop(0, '#fff'); sun.addColorStop(.03, '#ffe7a4'); sun.addColorStop(.15, '#ffad4d99'); sun.addColorStop(.42, '#ff74291f'); sun.addColorStop(1, '#ff742900');
+  ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(cx, cy, Math.min(width, height) * .2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffbd6438'; ctx.lineWidth = 1;
+  for (let ring = 1; ring <= 3; ring += 1) { ctx.beginPath(); ctx.ellipse(cx, cy, ring * width * .12, ring * height * .07, time * .00015 * ring, 0, Math.PI * 2); ctx.stroke(); }
+  spaceNodes.forEach((node, index) => {
+    const dx = cx - node.x; const dy = cy - node.y;
+    node.vx += dx * .000002; node.vy += dy * .000002;
+    node.x += node.vx + Math.sin(time * .0007 + node.pulse) * .08;
+    node.y += node.vy + Math.cos(time * .0006 + node.pulse) * .08;
+    if (node.x < 30 || node.x > width - 30) node.vx *= -1;
+    if (node.y < 30 || node.y > height - 30) node.vy *= -1;
+    spaceNodes.slice(index + 1).forEach((other) => {
+      const distance = Math.hypot(other.x - node.x, other.y - node.y);
+      if (distance < width * .38) { ctx.strokeStyle = `rgba(133,126,255,${Math.max(.05, .38 - distance / (width * .38))})`; ctx.lineWidth = distance < 130 ? 1.4 : .7; ctx.beginPath(); ctx.moveTo(node.x, node.y); ctx.lineTo(other.x, other.y); ctx.stroke(); }
+    });
+    const sunDistance = Math.hypot(node.x - cx, node.y - cy);
+    if (sunDistance < width * .19) { node.vx *= -.92; node.vy *= -.92; }
+    drawSpaceNode(ctx, node, time, node === selectedSpaceNode);
+  });
+  if (!reduceMotion.matches) requestAnimationFrame(animateSpace);
+}
+
+function updateSpaceSelection(event) {
+  if (!spaceStage) return;
+  const box = spaceStage.getBoundingClientRect();
+  const x = event.clientX - box.left; const y = event.clientY - box.top;
+  spacePointer = { x, y, active: true };
+  spaceStage.style.setProperty('--light-x', `${(x / box.width) * 100}%`);
+  spaceStage.style.setProperty('--light-y', `${(y / box.height) * 100}%`);
+  selectedSpaceNode = spaceNodes.reduce((closest, node) => (Math.hypot(node.x - x, node.y - y) < Math.hypot(closest.x - x, closest.y - y) ? node : closest), spaceNodes[0]);
+  const distance = selectedSpaceNode ? Math.hypot(selectedSpaceNode.x - x, selectedSpaceNode.y - y) : Infinity;
+  if (spaceFocus && selectedSpaceNode && distance < 70) {
+    spaceFocus.classList.add('is-visible'); spaceFocus.style.left = `${selectedSpaceNode.x}px`; spaceFocus.style.top = `${selectedSpaceNode.y - 70}px`;
+    spaceFocus.querySelector('.focus-index').textContent = selectedSpaceNode.index;
+    spaceFocus.querySelector('strong').textContent = selectedSpaceNode.short;
+  } else spaceFocus?.classList.remove('is-visible');
+}
+
+spaceStage?.addEventListener('pointermove', updateSpaceSelection, { passive: true });
+spaceStage?.addEventListener('pointerleave', () => { spacePointer.active = false; spaceFocus?.classList.remove('is-visible'); });
+spaceStage?.addEventListener('click', (event) => { if (event.target === spaceFocus) return; if (selectedSpaceNode && spaceFocus?.classList.contains('is-visible')) spaceFocus.click(); });
+spaceFocus?.addEventListener('click', () => document.querySelector('#projects')?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' }));
+window.addEventListener('resize', resizeSpace);
+resizeSpace();
+if (spaceCtx) { animateSpace(); if (reduceMotion.matches) animateSpace(); }
