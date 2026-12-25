@@ -147,3 +147,33 @@ demoClose?.addEventListener('click', () => demoModal?.close());
 demoModal?.addEventListener('click', (event) => {
   if (event.target === demoModal) demoModal.close();
 });
+
+// Small, accessible playground interaction for the editorial hero.
+const creativeHero = document.querySelector('.creative-hero');
+const playHint = document.querySelector('#play-hint');
+const cursorOrb = document.querySelector('.cursor-orb');
+let playMode = false;
+
+playHint?.addEventListener('click', () => {
+  playMode = !playMode;
+  creativeHero?.classList.toggle('is-playing', playMode);
+  playHint.setAttribute('aria-pressed', String(playMode));
+  playHint.firstChild.textContent = playMode ? 'RESET THE STAGE ' : 'CLICK TO PLAY AROUND ';
+});
+
+if (finePointer.matches && !reduceMotion.matches) {
+  window.addEventListener('pointermove', (event) => {
+    document.body.classList.add('has-pointer');
+    if (cursorOrb) {
+      cursorOrb.style.left = `${event.clientX}px`;
+      cursorOrb.style.top = `${event.clientY}px`;
+    }
+    if (!playMode || !creativeHero) return;
+    const x = (event.clientX / window.innerWidth - 0.5) * 2;
+    const y = (event.clientY / window.innerHeight - 0.5) * 2;
+    const copy = creativeHero.querySelector('.hero-copy');
+    const art = creativeHero.querySelector('.hero-art');
+    if (copy) copy.style.transform = `translate3d(${x * -12}px, ${y * 8}px, 0)`;
+    if (art) art.style.transform = `translate3d(${x * 16}px, ${y * -12}px, 0) rotate(${x * 1.5}deg)`;
+  }, { passive: true });
+}
