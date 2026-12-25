@@ -177,3 +177,51 @@ if (finePointer.matches && !reduceMotion.matches) {
     if (art) art.style.transform = `translate3d(${x * 16}px, ${y * -12}px, 0) rotate(${x * 1.5}deg)`;
   }, { passive: true });
 }
+
+// The hero scene mirrors the reference interaction language: light, rotate, pull, open.
+const immersiveStage = document.querySelector('#immersive-stage');
+const stageObject = document.querySelector('#stage-object');
+let stagePointerDown = false;
+let stageRightDown = false;
+let stageHoldTimer;
+let stageRotation = { x: -8, y: -20 };
+
+function setStagePointer(event) {
+  if (!immersiveStage) return;
+  const box = immersiveStage.getBoundingClientRect();
+  const x = Math.max(0, Math.min(100, ((event.clientX - box.left) / box.width) * 100));
+  const y = Math.max(0, Math.min(100, ((event.clientY - box.top) / box.height) * 100));
+  immersiveStage.style.setProperty('--light-x', `${x}%`);
+  immersiveStage.style.setProperty('--light-y', `${y}%`);
+  if (stageRightDown && stageObject) {
+    stageRotation.y += event.movementX * .35;
+    stageRotation.x = Math.max(-42, Math.min(42, stageRotation.x - event.movementY * .25));
+    stageObject.style.setProperty('--rot-x', `${stageRotation.x}deg`);
+    stageObject.style.setProperty('--rot-y', `${stageRotation.y}deg`);
+  }
+}
+
+immersiveStage?.addEventListener('contextmenu', (event) => event.preventDefault());
+immersiveStage?.addEventListener('pointerdown', (event) => {
+  stagePointerDown = true;
+  stageRightDown = event.button === 2;
+  immersiveStage.setPointerCapture?.(event.pointerId);
+  stageHoldTimer = window.setTimeout(() => immersiveStage.style.setProperty('--pull', '1.18'), 260);
+  setStagePointer(event);
+});
+immersiveStage?.addEventListener('pointermove', (event) => {
+  if (stagePointerDown || event.pointerType === 'mouse') setStagePointer(event);
+});
+immersiveStage?.addEventListener('pointerup', (event) => {
+  stagePointerDown = false;
+  stageRightDown = false;
+  window.clearTimeout(stageHoldTimer);
+  immersiveStage.style.setProperty('--pull', '1');
+  immersiveStage.releasePointerCapture?.(event.pointerId);
+});
+immersiveStage?.addEventListener('pointerleave', () => {
+  if (!stagePointerDown) immersiveStage.style.setProperty('--pull', '1');
+});
+stageObject?.addEventListener('click', () => {
+  document.querySelector('#projects')?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+});
